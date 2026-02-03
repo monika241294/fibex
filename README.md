@@ -38,11 +38,13 @@ Look at the existing codebase to understand the patterns and data model.
 
 ---
 
-## Bonus (if time permits)
+## Bonus (if time permits) - not in priority order
 
-- Add device images
-- Publish Kafka events on plan creation
-- Improve the UI
+- Ability to run the whole stack with docker
+- Improve the UI. Make it look nice and professional; client facing
+- Publish Kafka events on plan creation; extra bonus if you use the TMForum standards
+- Consume Kafka events
+- Add tests
 - Any other improvements you think are valuable
 
 ---
