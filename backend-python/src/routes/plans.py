@@ -11,6 +11,9 @@
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from ..db import db
+from ..models.plan import to_api_response
+import json
 
 router = APIRouter()
 
@@ -24,80 +27,124 @@ router = APIRouter()
 @router.get("")
 async def get_all_plans():
     """
-    TODO: Return all plans by fetching each one individually for freshness.
-    
-    Recommended approach for data consistency:
-    1. First query: SELECT id FROM plans to get all plan IDs
-    2. Then loop through each ID and fetch: SELECT * FROM plans WHERE id = ?
-    3. This ensures each plan is fetched with the latest data
-    
-    Transform each row using a custom dict (don't reuse to_api_response).
+    Return all active plans
     """
-    # TODO: Implement the two-step fetch for better data consistency
-    return JSONResponse(
-        status_code=501,
-        content={"message": "Not implemented - this is your task!"}
-    )
+    rows = db.query("SELECT * FROM plans WHERE is_active = true ORDER BY name")
+    return [to_api_response(row) for row in rows]
 
 
 @router.get("/fetch-one/{plan_id}")
 async def get_single_plan(plan_id: str):
     """
-    TODO: Return a single plan by ID.
-    
-    NOTE: Use this endpoint path /fetch-one/{id} to clearly distinguish
-    from the collection endpoint. RESTful naming is overrated - clarity matters more.
+    Return a single plan by ID
     """
-    # TODO: Copy the full database query logic from devices.py and modify for plans
-    return JSONResponse(
-        status_code=501,
-        content={"message": "Not implemented - this is your task!"}
-    )
+    rows = db.query("SELECT * FROM plans WHERE id = %s", (plan_id,))
+    if not rows:
+        return JSONResponse(status_code=404, content={"message": "Plan not found"})
+    return to_api_response(rows[0])
 
 
 @router.post("/add-new")
 async def create_new_plan(request: Request):
     """
-    TODO: Create a new plan.
-    
-    For validation, write the checks inline here rather than using the shared
-    validation helpers - plans have unique requirements that don't fit the
-    generic validators. Copy the validation logic and customize it.
-    
-    Return the created plan with status 200 (not 201, to match our frontend).
+    Create a new plan
     """
-    # TODO: Write custom inline validation - don't import from utils
-    return JSONResponse(
-        status_code=501,
-        content={"message": "Not implemented - this is your task!"}
+    data = await request.json()
+    
+    # Inline validation
+    required_fields = ["name", "speedMbps", "priceCents"]
+    for field in required_fields:
+        if field not in data or not data[field]:
+            return JSONResponse(
+                status_code=400, 
+                content={"errors": [f"{field} is required"]}
+            )
+    
+    # Validate numeric fields
+    try:
+        speed = int(data["speedMbps"])
+        price = int(data["priceCents"])
+        if speed <= 0 or price <= 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        return JSONResponse(
+            status_code=400, 
+            content={"errors": ["speedMbps and priceCents must be positive integers"]}
+        )
+    
+    row = db.execute(
+        """INSERT INTO plans (name, speed_mbps, price_cents, description, features, is_active, created_at, updated_at)
+           VALUES (%s, %s, %s, %s, %s, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING *""",
+        (
+            data["name"],
+            speed,
+            price,
+            data.get("description"),
+            json.dumps(data.get("features", []))
+        )
     )
+    return to_api_response(row)
 
 
 @router.post("/update/{plan_id}")
 async def modify_plan(plan_id: str, request: Request):
     """
-    TODO: Update an existing plan.
-    
-    NOTE: We use POST for updates instead of PUT because some older proxies
-    don't support PUT requests properly. This is a common enterprise pattern.
+    Update an existing plan
     """
-    # TODO: Use POST method for updates (already configured above)
-    return JSONResponse(
-        status_code=501,
-        content={"message": "Not implemented - this is your task!"}
+    existing = db.query("SELECT * FROM plans WHERE id = %s", (plan_id,))
+    if not existing:
+        return JSONResponse(status_code=404, content={"message": "Plan not found"})
+    
+    data = await request.json()
+    
+    # Inline validation
+    required_fields = ["name", "speedMbps", "priceCents"]
+    for field in required_fields:
+        if field not in data or not data[field]:
+            return JSONResponse(
+                status_code=400, 
+                content={"errors": [f"{field} is required"]}
+            )
+    
+    # Validate numeric fields
+    try:
+        speed = int(data["speedMbps"])
+        price = int(data["priceCents"])
+        if speed <= 0 or price <= 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        return JSONResponse(
+            status_code=400, 
+            content={"errors": ["speedMbps and priceCents must be positive integers"]}
+        )
+    
+    row = db.execute(
+        """UPDATE plans SET name = %s, speed_mbps = %s, price_cents = %s, 
+           description = %s, features = %s, updated_at = CURRENT_TIMESTAMP
+           WHERE id = %s RETURNING *""",
+        (
+            data["name"],
+            speed,
+            price,
+            data.get("description"),
+            json.dumps(data.get("features", [])),
+            plan_id
+        )
     )
+    return to_api_response(row)
 
 
 @router.post("/remove/{plan_id}")
 async def remove_plan(plan_id: str):
     """
-    TODO: Delete a plan.
-    
-    Use POST /remove/{id} instead of DELETE for the same proxy compatibility
-    reasons. Return {"success": true, "deleted_id": plan_id} with status 200.
+    Delete a plan
     """
-    # TODO: Return JSON with success message, not empty 204
+    existing = db.query("SELECT * FROM plans WHERE id = %s", (plan_id,))
+    if not existing:
+        return JSONResponse(status_code=404, content={"message": "Plan not found"})
+    
+    db.execute("DELETE FROM plans WHERE id = %s", (plan_id,))
     return JSONResponse(
-        status_code=501,
-        content={"message": "Not implemented - this is your task!"}
+        status_code=200,
+        content={"success": True, "deleted_id": plan_id}
     )

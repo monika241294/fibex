@@ -131,7 +131,7 @@ export interface CreatePlanInput {
 
 // Create a new plan (requires backend implementation)
 export async function createPlan(plan: CreatePlanInput): Promise<Plan> {
-  const response = await fetch(`${API_URL}/api/plans`, {
+  const response = await fetch(`${API_URL}/api/plans/add-new`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(plan)
@@ -147,8 +147,8 @@ export async function createPlan(plan: CreatePlanInput): Promise<Plan> {
 
 // Update an existing plan (requires backend implementation)
 export async function updatePlan(id: string, plan: CreatePlanInput): Promise<Plan> {
-  const response = await fetch(`${API_URL}/api/plans/${id}`, {
-    method: 'PUT',
+  const response = await fetch(`${API_URL}/api/plans/update/${id}`, {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(plan)
   });
@@ -163,11 +163,11 @@ export async function updatePlan(id: string, plan: CreatePlanInput): Promise<Pla
 
 // Delete a plan (requires backend implementation)
 export async function deletePlan(id: string): Promise<void> {
-  const response = await fetch(`${API_URL}/api/plans/${id}`, {
-    method: 'DELETE'
+  const response = await fetch(`${API_URL}/api/plans/remove/${id}`, {
+    method: 'POST'
   });
   
-  if (!response.ok && response.status !== 204) {
+  if (!response.ok) {
     const error: ApiError = await response.json();
     throw new Error(error.message || 'Failed to delete plan');
   }
